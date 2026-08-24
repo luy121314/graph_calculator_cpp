@@ -6,6 +6,8 @@
 // tamanho das células padronizadas;
 const int tamanho_da_celula = 25;
 
+const int tamanho_da_fonte = 10;
+
 void camera_move(const float speed, float& cam_x, float& cam_y){
 
     if (IsKeyDown(KEY_W)){
@@ -24,6 +26,23 @@ void camera_move(const float speed, float& cam_x, float& cam_y){
         cam_x += speed;
     }
 
+    if(IsKeyDown(KEY_W) && IsKeyDown(KEY_LEFT_SHIFT)){
+        cam_y -= 2*speed;
+    }
+
+    if(IsKeyDown(KEY_A) && IsKeyDown(KEY_LEFT_SHIFT)){
+        cam_x -= 2*speed;
+    }
+
+    if(IsKeyDown(KEY_S) && IsKeyDown(KEY_LEFT_SHIFT)){
+        cam_y += 2*speed;
+    }
+    
+    if(IsKeyDown(KEY_D) && IsKeyDown(KEY_LEFT_SHIFT)){
+        cam_x += 2*speed;
+    }
+    
+
 }
 
 
@@ -41,7 +60,15 @@ void desenho_malha(int prim_linha, int prim_col, int ult_linha, int ult_col, con
 
     //desenha em azul os eixos x e y;
     DrawLine(eixo_x,cam__y - alt, eixo_x,cam__y + alt, BLUE);
+    
+    for(int i = prim_linha; i <= ult_linha;i++){
+        DrawText(TextFormat("%d", -i), eixo_x, i*tamanho_da_celula, tamanho_da_fonte, BLACK);
+    }
+
     DrawLine(cam__x - larg, eixo_y, cam__x + larg, eixo_y, BLUE);
+    for(int i = prim_col;i<=ult_col;i++){
+        DrawText(TextFormat("%d", i), i*tamanho_da_celula,eixo_y, tamanho_da_fonte, BLACK);
+    }
 
 }
 
@@ -82,8 +109,8 @@ int malha(){
         //movmento da câmera;
         camera_move(speed, cam.target.x, cam.target.y);        
 
+
         //linas e colunas base para a geração do desenho do quadriculado e orientação dos eixos;
-        
         int prim_col = floor((cam.target.x - larg/2.0f)/tamanho_da_celula) - 1;
         int ult_col = ceil((cam.target.x + larg/2.0f)/tamanho_da_celula) + 1;
         int prim_linha = floor((cam.target.y - alt/2.0f)/tamanho_da_celula) - 1;
@@ -119,5 +146,5 @@ int malha(){
 
     CloseWindow();
 
-    return EXIT_SUCCESS;
+return 0;
 }
