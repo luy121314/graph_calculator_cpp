@@ -17,8 +17,7 @@ int main(){
     int larg = GetScreenWidth();
     int alt = GetScreenHeight();
 
-    const int move_x = larg;
-    const int move_y = alt;
+    
     //eixo X e Y da matriz;
     int eixo_x;
     
@@ -86,8 +85,8 @@ int main(){
             DrawLine(i*tamanho_da_celula, prim_linha*tamanho_da_celula, i*tamanho_da_celula, ult_linha*tamanho_da_celula, GRAY);
         }
 
-        DrawLine(eixo_x,cam.target.y - GetScreenHeight(), eixo_x,cam.target.y + GetScreenHeight(), BLUE);
-        DrawLine(cam.target.x - GetScreenWidth(), eixo_y, cam.target.x + GetScreenWidth(), eixo_y, BLUE);
+        DrawLine(eixo_x,cam.target.y - alt, eixo_x,cam.target.y + alt, BLUE);
+        DrawLine(cam.target.x - larg, eixo_y, cam.target.x + larg, eixo_y, BLUE);
 
         
         EndMode2D();
