@@ -26,16 +26,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential git libasound2-dev libx11-dev libxrandr-dev \
-            libxi-dev libgl1-mesa-dev libglu1-mesa-dev libxcursor-dev libxinerama-dev
+            g++ curl ca-certificates libgl1-mesa-dev libx11-dev
 
-      - name: Compilar raylib 5.5
+      - name: Obter raylib 5.5 pré-compilada
         run: |
-          git clone --branch 5.5 --depth 1 https://github.com/raysan5/raylib.git "$RUNNER_TEMP/raylib"
-          make -C "$RUNNER_TEMP/raylib/src" -j2 PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC
+          curl --fail --location --retry 3 \
+            https://github.com/raysan5/raylib/releases/download/5.5/raylib-5.5_linux_amd64.tar.gz \
+            --output "$RUNNER_TEMP/raylib.tar.gz"
+          mkdir -p "$RUNNER_TEMP/raylib"
+          tar -xzf "$RUNNER_TEMP/raylib.tar.gz" -C "$RUNNER_TEMP/raylib" --strip-components=1
 
       - name: Compilar o projeto
         run: |
-          make -j2 \
-            RAYLIB_CFLAGS="-I$RUNNER_TEMP/raylib/src" \
-            RAYLIB_LIBS="$RUNNER_TEMP/raylib/src/libraylib.a -lGL -lm -lpthread -ldl -lrt -lX11"
+          mkdir -p bin
+          g++ -std=c++17 -O2 -Wall -Wextra -Isrc -I"$RUNNER_TEMP/raylib/include" \
+            src/main.cpp -o bin/graph_calculator \
+            "$RUNNER_TEMP/raylib/lib/libraylib.a" -lGL -lm -lpthread -ldl -lrt -lX11

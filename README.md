@@ -19,7 +19,6 @@ quadriculada com eixos e movimentação de câmera.
 │   ├── ui/                 # Reservado para a interface
 │   └── utils/              # Reservado para utilitários
 ├── .gitignore
-├── Makefile
 └── README.md
 ```
 
@@ -28,7 +27,7 @@ Os executáveis ficam em `bin/`, que é gerada localmente e ignorada pelo Git.
 
 ## Compilar e executar no Linux
 
-Requisitos: GCC com suporte a C++17, GNU Make, `pkg-config` e raylib instalada
+Requisitos: GCC com suporte a C++17, `pkg-config` e raylib instalada
 com seus cabeçalhos e arquivo `raylib.pc` disponíveis para `pkg-config`.
 
 Confira a instalação da biblioteca:
@@ -40,19 +39,20 @@ pkg-config --modversion raylib
 Na raiz do projeto:
 
 ```sh
-make
-make run
+mkdir -p bin
+g++ -std=c++17 -O2 -Isrc src/main.cpp -o bin/graph_calculator $(pkg-config --cflags --libs raylib)
+./bin/graph_calculator
 ```
 
 O executável gerado é `bin/graph_calculator`. Para removê-lo:
 
 ```sh
-make clean
+rm bin/graph_calculator
 ```
 
-Para uma instalação da raylib sem `pkg-config`, informe as opções de compilação
-e de link pelas variáveis `RAYLIB_CFLAGS` e `RAYLIB_LIBS` do Makefile. O workflow
-em `.github/workflows/build.yml` contém um exemplo com a biblioteca estática.
+Para uma instalação da raylib sem `pkg-config`, informe os diretórios dos
+cabeçalhos e as bibliotecas diretamente ao compilador. O workflow em
+`.github/workflows/build.yml` contém um exemplo com a biblioteca estática.
 
 ## Controles
 
@@ -64,7 +64,8 @@ em `.github/workflows/build.yml` contém um exemplo com a biblioteca estática.
 
 O workflow `Compilação` compila o projeto em Ubuntu 24.04 em cada push e pull
 request para `main`; também pode ser executado manualmente pela aba Actions.
-A raylib 5.5 é compilada com GNU Make em uma pasta temporária do runner.
+A raylib 5.5 é obtida como pacote oficial pré-compilado em uma pasta temporária
+do runner. O projeto é compilado diretamente com `g++`.
 As dependências e os executáveis não são versionados.
 
 Referências: [raylib no Linux](https://github.com/raysan5/raylib/wiki/Working-on-GNU-Linux)
