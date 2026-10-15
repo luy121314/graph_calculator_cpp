@@ -1,0 +1,41 @@
+name: Compilação
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux / GCC / C++17
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Obter o projeto
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Instalar dependências
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git libasound2-dev libx11-dev libxrandr-dev \
+            libxi-dev libgl1-mesa-dev libglu1-mesa-dev libxcursor-dev libxinerama-dev
+
+      - name: Compilar raylib 5.5
+        run: |
+          git clone --branch 5.5 --depth 1 https://github.com/raysan5/raylib.git "$RUNNER_TEMP/raylib"
+          make -C "$RUNNER_TEMP/raylib/src" -j2 PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC
+
+      - name: Compilar o projeto
+        run: |
+          make -j2 \
+            RAYLIB_CFLAGS="-I$RUNNER_TEMP/raylib/src" \
+            RAYLIB_LIBS="$RUNNER_TEMP/raylib/src/libraylib.a -lGL -lm -lpthread -ldl -lrt -lX11"
