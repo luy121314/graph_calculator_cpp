@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            g++ curl ca-certificates libgl1-mesa-dev libx11-dev
+            g++ make curl ca-certificates libgl1-mesa-dev libx11-dev
 
       - name: Obter raylib 5.5 pré-compilada
         run: |
@@ -38,7 +38,13 @@ jobs:
 
       - name: Compilar o projeto
         run: |
-          mkdir -p bin
-          g++ -std=c++17 -O2 -Wall -Wextra -Isrc -I"$RUNNER_TEMP/raylib/include" \
-            src/main.cpp -o bin/graph_calculator \
-            "$RUNNER_TEMP/raylib/lib/libraylib.a" -lGL -lm -lpthread -ldl -lrt -lX11
+          make -j2 \
+            RAYLIB_CFLAGS="-I$RUNNER_TEMP/raylib/include" \
+            RAYLIB_LIBS="$RUNNER_TEMP/raylib/lib/libraylib.a -lGL -lm -lpthread -ldl -lrt -lX11"
+
+      - name: Verificar domínio e avaliação trigonométrica
+        run: |
+          printf 'f(x)=1/x\n-1\n2\n1\n' | bin/calculo_dots > "$RUNNER_TEMP/pontos.txt"
+          printf '(-1,-1)\n(1,1)\n' | diff -u - <(tail -n 2 "$RUNNER_TEMP/pontos.txt")
+          printf 'sen(pi/2)+cos(pi/3)+tg(pi/4)\n0\n1\n1\n' | bin/calculo_dots > "$RUNNER_TEMP/trigonometria.txt"
+          test "$(tail -n 1 "$RUNNER_TEMP/trigonometria.txt")" = '(0,2.5)'
