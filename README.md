@@ -1,72 +1,83 @@
 # Graph Calculator C++
 
-Projeto de calculadora gráfica em C++17 com raylib. Atualmente, exibe uma malha
-quadriculada com eixos e movimentação de câmera.
+![Calculadora gráfica exibindo sen(x) + x/4 no plano cartesiano](docs/calculadora.png)
 
-## Organização
+Calculadora gráfica em C++17 com raylib. Digite uma função de `x` e use
+**Plotar função** ou **Enter**. A janela exibe a curva em uma malha cartesiana com
+eixos numerados, zoom e deslocamento. O mesmo motor também pode imprimir a
+árvore da expressão ou gerar uma lista de pontos no terminal.
 
-```text
-.
-├── .github/
-│   └── workflows/
-│       └── build.yml       # Compilação automática no GitHub
-├── src/
-│   ├── main.cpp            # Entrada do programa
-│   ├── core/               # Reservado para a lógica principal
-│   ├── numeric/            # Reservado para cálculos numéricos
-│   ├── plot/
-│   │   └── matrix_image.hpp # Desenho da malha e controle da câmera
-│   ├── ui/                 # Reservado para a interface
-│   └── utils/              # Reservado para utilitários
-├── .gitignore
-└── README.md
-```
+## Compilação e execução no Linux
 
-As pastas reservadas contêm `.gitkeep` para serem mantidas pelo Git.
-Os executáveis ficam em `bin/`, que é gerada localmente e ignorada pelo Git.
-
-## Compilar e executar no Linux
-
-Requisitos: GCC com suporte a C++17, `pkg-config` e raylib instalada
-com seus cabeçalhos e arquivo `raylib.pc` disponíveis para `pkg-config`.
-
-Confira a instalação da biblioteca:
+Instale um compilador com suporte a C++17, GNU Make, `pkg-config` e a raylib
+(5.5 ou superior) com seus cabeçalhos e o arquivo `raylib.pc`. Confira a
+instalação e compile na raiz do repositório.
 
 ```sh
 pkg-config --modversion raylib
-```
-
-Na raiz do projeto:
-
-```sh
-mkdir -p bin
-g++ -std=c++17 -O2 -Isrc src/main.cpp -o bin/graph_calculator $(pkg-config --cflags --libs raylib)
+make -j
 ./bin/graph_calculator
 ```
 
-O executável gerado é `bin/graph_calculator`. Para removê-lo:
+Quando a raylib está disponível em um diretório personalizado, configure
+`PKG_CONFIG_PATH` ou passe `RAYLIB_CFLAGS` e `RAYLIB_LIBS` ao Make. O workflow
+do GitHub usa a distribuição estática oficial da raylib 5.5 e verifica a
+geração de pontos e a avaliação trigonométrica. [raylib no Linux](https://github.com/raysan5/raylib/wiki/Working-on-GNU-Linux)
+
+A ferramenta de terminal compila separadamente com `make bin/calculo_dots`
+e requer apenas o compilador e o Make. Ela lê a expressão, o primeiro `x`,
+a quantidade de pontos e o incremento, nessa ordem. Use `--ast` para ler
+somente a expressão e imprimir sua árvore.
 
 ```sh
-rm bin/graph_calculator
+printf 'f(x)=1/x\n-2\n4\n1\n' | ./bin/calculo_dots
+printf '2(x+1)^2\n' | ./bin/calculo_dots --ast
 ```
 
-Para uma instalação da raylib sem `pkg-config`, informe os diretórios dos
-cabeçalhos e as bibliotecas diretamente ao compilador. O workflow em
-`.github/workflows/build.yml` contém um exemplo com a biblioteca estática.
+## Expressões
+
+- Use a variável `x`, as constantes `pi` e `e` e literais com ponto decimal.
+- As operações são `+`, `-`, `*`, `/` e `^`. A potência é associativa à direita,
+  como em `2^3^2 = 2^(3^2)`. A multiplicação implícita aceita `3x` e `2(x+1)`.
+- As funções são `sen`/`sin`, `cos`, `tan`/`tg`, `sqrt`/`raiz`, `ln`, `log`,
+  `abs` e `exp`. Use parênteses e ângulos em radianos. `ln` usa base natural
+  e `log` usa base 10.
+- O prefixo `f(x)=` é opcional. O parser ignora espaços em branco e indica
+  a posição de erros a partir de zero na expressão após a normalização.
 
 ## Controles
 
-- `W`, `A`, `S`, `D`: movimentam a câmera.
-- `Shift` junto de uma tecla de movimento: aumenta a velocidade.
-- `Esc`: fecha a janela.
+| Controle | Ação |
+| --- | --- |
+| `Enter` ou **Plotar função** | Aplica a expressão. Se houver erro, a curva anterior permanece visível. |
+| `Tab` | Entra no campo com o texto selecionado ou devolve o foco ao gráfico. |
+| `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Seleciona, copia, recorta e cola no campo de expressão. |
+| Arrastar o plano, setas ou `W` `A` `S` `D` | Desloca a câmera. Com o foco no gráfico, `Shift` acelera as teclas de movimento. |
+| Roda do mouse ou **+** e **−** | Ajusta o zoom usando o cursor ou o centro do plano como âncora. |
+| `R` com foco no gráfico ou **Centralizar** | Restaura posição e zoom iniciais. |
+| `Esc` | Fecha a janela. |
 
-## GitHub
+## Arquitetura
 
-O workflow `Compilação` compila o projeto em Ubuntu 24.04 em cada push e pull
-request para `main`; também pode ser executado manualmente pela aba Actions.
-A raylib 5.5 é obtida como pacote oficial pré-compilado em uma pasta temporária
-do runner. O projeto é compilado diretamente com `g++`.
-As dependências e os executáveis não são versionados.
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/core/expressao.hpp` | Define os nós e a API compartilhada. Os filhos pertencem a cada nó por meio de `std::unique_ptr`. |
+| `src/core/expressao.cpp` | Tokeniza a entrada, monta a AST por descida recursiva e imprime sua estrutura para inspeção. |
+| `src/core/avaliador.cpp` | Percorre a AST em pós-ordem para calcular `f(x)`. |
+| `src/numeric/amostragem.cpp` | Avalia uma abscissa e representa pontos fora do domínio real e resultados não finitos como lacunas. |
+| `src/numeric/calculo_dots.cpp` | Expõe a inspeção da AST e a coleta de pontos no terminal. |
+| `src/plot/matrix_image.cpp` | Mantém a câmera, desenha a grade visível e conecta as amostras válidas. |
+| `src/ui/calculadora.cpp` e `src/main.cpp` | Gerenciam a entrada, os eventos e o ciclo de vida da janela. |
 
-Referências: [raylib no Linux](https://github.com/raysan5/raylib/wiki/Working-on-GNU-Linux)
-e [actions/checkout](https://github.com/actions/checkout).
+Os protótipos já usavam C++. A interface e a ferramenta de terminal agora
+compartilham o mesmo parser e a mesma árvore. Cada expressão é analisada
+uma vez por submissão, e o avaliador reutiliza a raiz para todos os valores de
+`x`. Os cálculos de seno e cosseno mantêm as sequências originais das séries
+de Taylor, com os termos iniciais, a recorrência e o limite de iterações.
+A tangente continua sendo calculada como o quociente dessas duas séries.
+
+A interface calcula as amostras de acordo com a resolução da área visível e
+reutiliza os segmentos até que a função, a câmera ou o tamanho da janela
+mude. Antes de traçar um segmento, o renderizador avalia o ponto médio
+para ajudar a detectar saltos próximos a assíntotas. O traçado depende da
+resolução e do zoom, especialmente em funções com oscilações rápidas.

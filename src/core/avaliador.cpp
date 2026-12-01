@@ -6,7 +6,9 @@
 namespace grafica {
 namespace {
 
-// As séries dos protótipos calculam seno e cosseno após reduzir o argumento.
+// As séries de Taylor dos protótipos preservam os termos iniciais e o limite
+// de iterações. Cada termo multiplica o anterior por -x² e divide pelo
+// produto dos dois próximos fatores do fatorial.
 double my_cos(double x) {
     static const double pi2 = 2 * std::acos(-1.0L);
     x = std::fmod(x, pi2);
