@@ -1,11 +1,10 @@
 # Graph Calculator C++
 
-![Calculadora gráfica exibindo sen(x) + x/4 no plano cartesiano](docs/calculadora.png)
+![Calculadora gráfica exibindo sin(x) no plano cartesiano branco, com o teclado na aba Funções](docs/calculadora.png)
 
-Calculadora gráfica em C++17 com raylib. Digite uma função de `x` e use
-**Plotar função** ou **Enter**. A janela exibe a curva em uma malha cartesiana com
-eixos numerados, zoom e deslocamento. O mesmo motor também pode imprimir a
-árvore da expressão ou gerar uma lista de pontos no terminal.
+Calculadora gráfica em C++17 com raylib. Digite uma função de `x` ou monte a
+expressão pelo teclado na tela. Use **Plotar** ou **Enter** para exibir a curva.
+O mesmo motor imprime a AST e gera listas de pontos no terminal.
 
 ## Compilação e execução no Linux
 
@@ -49,12 +48,15 @@ printf '2(x+1)^2\n' | ./bin/calculo_dots --ast
 
 | Controle | Ação |
 | --- | --- |
-| `Enter` ou **Plotar função** | Aplica a expressão. Se houver erro, a curva anterior permanece visível. |
+| `Enter` ou **Plotar** | Aplica a expressão. Se houver erro, a curva anterior permanece visível. |
+| **Teclado** ou `F2` | Mostra ou recolhe o teclado na tela. |
+| Abas **123** e **Funções** | Inserem números, operadores, constantes e todas as funções do avaliador. |
+| **Limpar** | Apaga a expressão e a curva. |
 | `Tab` | Entra no campo com o texto selecionado ou devolve o foco ao gráfico. |
 | `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Seleciona, copia, recorta e cola no campo de expressão. |
 | Arrastar o plano, setas ou `W` `A` `S` `D` | Desloca a câmera. Com o foco no gráfico, `Shift` acelera as teclas de movimento. |
 | Roda do mouse ou **+** e **−** | Ajusta o zoom usando o cursor ou o centro do plano como âncora. |
-| `R` com foco no gráfico ou **Centralizar** | Restaura posição e zoom iniciais. |
+| `R` com foco no gráfico ou botão de mira | Restaura posição e zoom iniciais. |
 | `Esc` | Fecha a janela. |
 
 ## Arquitetura
@@ -67,6 +69,7 @@ printf '2(x+1)^2\n' | ./bin/calculo_dots --ast
 | `src/numeric/amostragem.cpp` | Avalia uma abscissa e representa pontos fora do domínio real e resultados não finitos como lacunas. |
 | `src/numeric/calculo_dots.cpp` | Expõe a inspeção da AST e a coleta de pontos no terminal. |
 | `src/plot/matrix_image.cpp` | Mantém a câmera, desenha a grade visível e conecta as amostras válidas. |
+| `src/ui/teclado.cpp` | Organiza as teclas virtuais e envia comandos ao campo de expressão. |
 | `src/ui/calculadora.cpp` e `src/main.cpp` | Gerenciam a entrada, os eventos e o ciclo de vida da janela. |
 
 Os protótipos já usavam C++. A interface e a ferramenta de terminal agora

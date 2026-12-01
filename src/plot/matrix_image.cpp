@@ -11,10 +11,10 @@ namespace grafica {
 namespace {
 
 constexpr float unidade = 75.0f;
-constexpr Color linhaMalha{42, 59, 72, 255};
-constexpr Color linhaEixo{100, 129, 148, 255};
-constexpr Color rotulo{161, 183, 198, 255};
-constexpr Color curva{103, 237, 192, 255};
+constexpr Color linhaMalha{225, 231, 239, 255};
+constexpr Color linhaEixo{126, 137, 154, 255};
+constexpr Color rotulo{76, 88, 106, 255};
+constexpr Color curva{38, 89, 204, 255};
 
 Vector2 centro(Rectangle area) { return {area.x + area.width / 2, area.y + area.height / 2}; }
 
@@ -95,12 +95,11 @@ void PlanoCartesiano::ajustarZoom(Vector2 ancora, float passos) {
     camera_.target.y += antes.y - depois.y;
 }
 
-void PlanoCartesiano::moverCamera(Rectangle area, bool atalhos) {
+void PlanoCartesiano::moverCamera(Rectangle area, bool atalhos, bool mouseNoPlano) {
     camera_.offset = centro(area);
     const Vector2 mouse = GetMousePosition();
-    const bool dentro = CheckCollisionPointRec(mouse, area);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        arrastando_ = dentro;
+        arrastando_ = mouseNoPlano;
     }
     arrastando_ = arrastando_ && IsMouseButtonDown(MOUSE_BUTTON_LEFT) && IsWindowFocused();
     if (arrastando_) {
@@ -108,7 +107,7 @@ void PlanoCartesiano::moverCamera(Rectangle area, bool atalhos) {
         camera_.target.x -= delta.x / camera_.zoom;
         camera_.target.y -= delta.y / camera_.zoom;
     }
-    if (dentro) {
+    if (mouseNoPlano) {
         const float roda = GetMouseWheelMove();
         if (roda != 0.0f) {
             ajustarZoom(mouse, roda);
@@ -187,18 +186,24 @@ void PlanoCartesiano::atualizarCurva(Rectangle area, const No& raiz) {
     }
 }
 
-void PlanoCartesiano::renderizar(Rectangle area, const No& raiz, bool novaExpressao, Font fonte) {
+void PlanoCartesiano::renderizar(Rectangle area, const No* raiz, bool novaExpressao, Font fonte) {
     camera_.offset = centro(area);
     if (novaExpressao || ultimoZoom_ != camera_.zoom || ultimoAlvo_.x != camera_.target.x ||
         ultimoAlvo_.y != camera_.target.y || ultimaArea_.x != area.x || ultimaArea_.y != area.y ||
         ultimaArea_.width != area.width || ultimaArea_.height != area.height) {
-        atualizarCurva(area, raiz);
+        if (raiz) {
+            atualizarCurva(area, *raiz);
+        } else {
+            pontosVisiveis_.clear();
+            segmentos_.clear();
+            temPontosReais_ = false;
+        }
         ultimoZoom_ = camera_.zoom;
         ultimoAlvo_ = camera_.target;
         ultimaArea_ = area;
     }
 
-    DrawRectangleRec(area, {15, 27, 38, 255});
+    DrawRectangleRec(area, WHITE);
     BeginScissorMode(static_cast<int>(area.x), static_cast<int>(area.y),
                      static_cast<int>(area.width), static_cast<int>(area.height));
     matrix_calc(area, camera_, fonte);
@@ -208,12 +213,12 @@ void PlanoCartesiano::renderizar(Rectangle area, const No& raiz, bool novaExpres
     for (const Segmento& segmento : segmentos_) {
         DrawLineEx(segmento.inicio, segmento.fim, 2.5f, curva);
     }
-    if (!temPontosReais_) {
-        const char* aviso = "Sem pontos reais neste intervalo de x";
+    if (raiz && !temPontosReais_) {
+        const char* aviso = "Sem pontos reais";
         const auto medida = MeasureTextEx(fonte, aviso, 17, 0.75f);
         const Vector2 meio = centro(area);
         DrawRectangleRec({meio.x - medida.x / 2 - 14, meio.y - 20, medida.x + 28, 40},
-                         {24, 43, 56, 255});
+                         {243, 246, 250, 255});
         escrever(fonte, aviso, meio.x - medida.x / 2, meio.y - medida.y / 2, 17, rotulo);
     }
     EndScissorMode();

@@ -5,7 +5,7 @@ CXXFLAGS ?= -O2 -g
 CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic
 
 CORE := src/core/expressao.cpp src/core/avaliador.cpp src/numeric/amostragem.cpp
-GUI := src/main.cpp src/ui/calculadora.cpp src/plot/matrix_image.cpp
+GUI := src/main.cpp src/ui/calculadora.cpp src/ui/teclado.cpp src/plot/matrix_image.cpp
 CLI := src/numeric/calculo_dots.cpp
 CORE_OBJ := $(CORE:src/%.cpp=bin/obj/%.o)
 GUI_OBJ := $(GUI:src/%.cpp=bin/obj/%.o)

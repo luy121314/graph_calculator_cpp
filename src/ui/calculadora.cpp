@@ -1,7 +1,9 @@
 #include "calculadora.hpp"
 
+#include "controles.hpp"
 #include "core/expressao.hpp"
 #include "plot/matrix_image.hpp"
+#include "teclado.hpp"
 
 #include <raylib.h>
 
@@ -15,48 +17,16 @@
 namespace grafica {
 namespace {
 
-constexpr Color fundo{11, 19, 27, 255};
-constexpr Color painel{19, 32, 43, 255};
-constexpr Color borda{46, 66, 81, 255};
-constexpr Color texto{235, 244, 247, 255};
-constexpr Color secundario{161, 183, 198, 255};
-constexpr Color destaque{103, 237, 192, 255};
-constexpr Color erro{255, 166, 152, 255};
-constexpr Color escuro{13, 37, 36, 255};
-constexpr float espacamento = 0.6f;
+using namespace ui;
 
-void escrever(Font fonte, const char* valor, Vector2 posicao, float tamanho, Color cor) {
-    DrawTextEx(fonte, valor, posicao, tamanho, espacamento, cor);
-}
-
-float medir(Font fonte, const char* valor, float tamanho) {
-    return MeasureTextEx(fonte, valor, tamanho, espacamento).x;
-}
-
-bool apontado(Rectangle area) { return CheckCollisionPointRec(GetMousePosition(), area); }
-
-void caixa(Rectangle area, Color cor) {
-    DrawRectangleRounded(area, 12.0f / std::min(area.width, area.height), 8, cor);
-}
-
-bool botao(Font fonte, Rectangle area, const char* rotulo, bool principal = false) {
-    const bool sobre = apontado(area);
-    const Color superficie = principal ? (sobre ? Color{142, 249, 212, 255} : destaque)
-                                       : (sobre ? Color{54, 78, 92, 255} : borda);
-    caixa(area, superficie);
-    const float tamanho = principal ? 17.0f : 15.0f;
-    escrever(fonte, rotulo,
-             {area.x + (area.width - medir(fonte, rotulo, tamanho)) / 2,
-              area.y + (area.height - tamanho) / 2},
-             tamanho, principal ? escuro : texto);
-    return sobre;
-}
+constexpr Color erro{171, 37, 44, 255};
+constexpr const char* limiteExpressao = "Até 4096 caracteres.";
 
 // O campo edita a sintaxe ASCII do parser, incluindo seleção e área de transferência.
 class CampoExpressao {
   public:
-    std::string valor = "sen(x) + x/4";
-    bool focado = false;
+    std::string valor;
+    bool focado = true;
 
     void selecionarTudo() {
         focado = true;
@@ -105,20 +75,17 @@ class CampoExpressao {
                     }
                 }
                 if (!std::all_of(copia.begin(), copia.end(), ascii)) {
-                    return "Use caracteres ASCII e operadores como * e ^.";
+                    return "Use * e ^, ou o teclado na tela.";
                 }
                 if (!substituir(copia)) {
-                    return "A expressão pode ter até 4096 caracteres.";
+                    return limiteExpressao;
                 }
             }
         }
 
         atualizarCursor(shift);
         if (repetir(KEY_BACKSPACE)) {
-            if (cursor_ == ancora_ && cursor_ > 0) {
-                --ancora_;
-            }
-            substituir("");
+            apagar();
         }
         if (repetir(KEY_DELETE)) {
             if (cursor_ == ancora_ && cursor_ < valor.size()) {
@@ -132,24 +99,52 @@ class CampoExpressao {
                 continue;
             }
             if (!ascii(c)) {
-                return "Use caracteres ASCII e operadores como * e ^.";
+                return "Use * e ^, ou o teclado na tela.";
             }
             if (!substituir(std::string(1, static_cast<char>(c)))) {
-                return "A expressão pode ter até 4096 caracteres.";
+                return limiteExpressao;
             }
         }
         return {};
     }
 
-    void definir(const char* expr) {
-        valor = expr;
-        cursor_ = ancora_ = valor.size();
-        rolagem_ = 0;
+    bool aplicar(const Tecla& tecla) {
+        focado = true;
+        switch (tecla.acao) {
+        case AcaoTecla::Inserir:
+            return substituir(tecla.entrada);
+        case AcaoTecla::Funcao: {
+            const std::string argumento = valor.substr(inicio(), fim() - inicio());
+            if (!substituir(std::string(tecla.entrada) + "(" + argumento + ")")) {
+                return false;
+            }
+            if (argumento.empty()) {
+                ancora_ = --cursor_;
+            }
+            return true;
+        }
+        case AcaoTecla::Esquerda:
+            moverCursor(false, false);
+            break;
+        case AcaoTecla::Direita:
+            moverCursor(true, false);
+            break;
+        case AcaoTecla::Apagar:
+            apagar();
+            break;
+        case AcaoTecla::Limpar:
+            selecionarTudo();
+            substituir("");
+            break;
+        case AcaoTecla::Plotar:
+            break;
+        }
+        return true;
     }
 
     void desenhar(Rectangle area, Font fonte) {
         caixa(area, focado ? destaque : borda);
-        caixa({area.x + 1, area.y + 1, area.width - 2, area.height - 2}, fundo);
+        caixa({area.x + 1, area.y + 1, area.width - 2, area.height - 2}, WHITE);
 
         const float largura = area.width - 2 * margem;
         const float caret = posicao(fonte, cursor_);
@@ -162,10 +157,13 @@ class CampoExpressao {
         if (focado && cursor_ != ancora_) {
             const float esquerda = posicao(fonte, inicio());
             const float direita = posicao(fonte, fim());
-            DrawRectangleRec({x + esquerda, y - 3, direita - esquerda, tamanho + 6},
-                             {41, 85, 91, 255});
+            DrawRectangleRec({x + esquerda, y - 3, direita - esquerda, tamanho + 6}, selecao);
         }
-        escrever(fonte, valor.c_str(), {x, y}, tamanho, texto);
+        if (valor.empty()) {
+            escrever(fonte, "f(x)", {x + 3, y}, tamanho, secundario);
+        } else {
+            escrever(fonte, valor.c_str(), {x, y}, tamanho, texto);
+        }
         if (focado && cursor_ == ancora_ && std::fmod(GetTime(), 1.0) < 0.62) {
             DrawLineV({x + caret, y - 2}, {x + caret, y + tamanho + 2}, destaque);
         }
@@ -175,8 +173,8 @@ class CampoExpressao {
   private:
     static constexpr float margem = 12.0f;
     static constexpr float tamanho = 19.0f;
-    std::size_t cursor_ = valor.size();
-    std::size_t ancora_ = cursor_;
+    std::size_t cursor_ = 0;
+    std::size_t ancora_ = 0;
     float rolagem_ = 0;
 
     std::size_t inicio() const { return std::min(cursor_, ancora_); }
@@ -184,6 +182,13 @@ class CampoExpressao {
 
     static bool ascii(int c) { return c >= 32 && c <= 126; }
     static bool repetir(int tecla) { return IsKeyPressed(tecla) || IsKeyPressedRepeat(tecla); }
+
+    void apagar() {
+        if (cursor_ == ancora_ && cursor_ > 0) {
+            --ancora_;
+        }
+        substituir("");
+    }
 
     bool substituir(const std::string& conteudo) {
         if (valor.size() - (fim() - inicio()) + conteudo.size() > 4096) {
@@ -199,13 +204,26 @@ class CampoExpressao {
         return medir(fonte, valor.substr(0, indice).c_str(), tamanho);
     }
 
+    void moverCursor(bool direita, bool selecionar) {
+        if (!selecionar && cursor_ != ancora_) {
+            cursor_ = direita ? fim() : inicio();
+        } else if (direita) {
+            cursor_ = std::min(cursor_ + 1, valor.size());
+        } else if (cursor_ > 0) {
+            --cursor_;
+        }
+        if (!selecionar) {
+            ancora_ = cursor_;
+        }
+    }
+
     void atualizarCursor(bool selecionar) {
         if (repetir(KEY_LEFT)) {
-            cursor_ = !selecionar && cursor_ != ancora_ ? inicio()
-                                                        : std::max(cursor_, std::size_t{1}) - 1;
+            moverCursor(false, selecionar);
+            return;
         } else if (repetir(KEY_RIGHT)) {
-            cursor_ =
-                !selecionar && cursor_ != ancora_ ? fim() : std::min(cursor_ + 1, valor.size());
+            moverCursor(true, selecionar);
+            return;
         } else if (IsKeyPressed(KEY_HOME)) {
             cursor_ = 0;
         } else if (IsKeyPressed(KEY_END)) {
@@ -229,13 +247,15 @@ class FonteInterface {
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         };
-        std::array<int, 191> codepoints;
+        std::array<int, 196> codepoints;
         std::iota(codepoints.begin(), codepoints.begin() + 95, 32);
-        std::iota(codepoints.begin() + 95, codepoints.end(), 160);
+        std::iota(codepoints.begin() + 95, codepoints.begin() + 191, 160);
+        constexpr std::array<int, 5> simbolos{0x03C0, 0x2190, 0x2192, 0x2212, 0x221A};
+        std::copy(simbolos.begin(), simbolos.end(), codepoints.begin() + 191);
         for (const char* caminho : caminhos) {
             if (FileExists(caminho)) {
-                fonte_ = LoadFontEx(caminho, 38, codepoints.data(),
-                                   static_cast<int>(codepoints.size()));
+                fonte_ =
+                    LoadFontEx(caminho, 38, codepoints.data(), static_cast<int>(codepoints.size()));
                 if (fonte_.texture.id != GetFontDefault().texture.id && fonte_.texture.id != 0) {
                     SetTextureFilter(fonte_.texture, TEXTURE_FILTER_BILINEAR);
                     return;
@@ -260,31 +280,59 @@ class FonteInterface {
     Font fonte_{};
 };
 
-constexpr std::array<const char*, 4> exemplos{"x^2", "sen(x)", "1/x", "raiz(x)"};
-
 struct Layout {
+    static constexpr float alturaTopo = 56;
+    static constexpr float alturaTeclado = 230;
+
+    bool tecladoVisivel;
     float largura = static_cast<float>(GetScreenWidth());
     float altura = static_cast<float>(GetScreenHeight());
-    Rectangle lateral{20, 82, 294, altura - 102};
-    Rectangle fundoGrafico{330, 82, largura - 350, altura - 102};
-    Rectangle campo{38, 143, 258, 43};
-    Rectangle plotar{38, 196, 258, 40};
-    Rectangle centralizar{largura - 144, 93, 112, 32};
-    Rectangle ampliar{largura - 224, 93, 32, 32};
-    Rectangle reduzir{largura - 184, 93, 32, 32};
-    Rectangle grade{331, 136, largura - 352, altura - 157};
+    float larguraLateral = std::clamp(largura * 0.27f, 260.0f, 340.0f);
+    float fimPlano = tecladoVisivel ? altura - alturaTeclado : altura;
+    Rectangle areaTeclado{0, fimPlano, largura, alturaTeclado};
+    Rectangle botaoTeclado{largura - 118, 11, 101, 34};
+    Rectangle campo{18, 107, larguraLateral - 112, 41};
+    Rectangle plotar{larguraLateral - 86, 107, 68, 41};
+    Rectangle grade{larguraLateral + 1, alturaTopo + 1, largura - larguraLateral - 1,
+                    fimPlano - alturaTopo - 1};
+    Rectangle ampliar{largura - 56, fimPlano - 130, 38, 34};
+    Rectangle reduzir{largura - 56, fimPlano - 92, 38, 34};
+    Rectangle centralizar{largura - 56, fimPlano - 54, 38, 34};
 
-    Rectangle exemplo(std::size_t indice) const {
-        return {38.0f + 132.0f * (indice % 2), 289.0f + 37.0f * (indice / 2), 126, 30};
+    bool sobreFerramentas() const {
+        return apontado(ampliar) || apontado(reduzir) || apontado(centralizar);
     }
 };
 
+void desenharMira(Rectangle area) {
+    const float x = area.x + area.width / 2;
+    const float y = area.y + area.height / 2;
+    DrawCircleLinesV({x, y}, 6, texto);
+    DrawLineV({x - 9, y}, {x - 3, y}, texto);
+    DrawLineV({x + 3, y}, {x + 9, y}, texto);
+    DrawLineV({x, y - 9}, {x, y - 3}, texto);
+    DrawLineV({x, y + 3}, {x, y + 9}, texto);
+}
+
 class Calculadora {
   public:
-    void atualizar(const Layout& layout, Font fonte) {
+    Layout layout() const { return {tecladoVisivel_}; }
+
+    void atualizar(Layout& tela, Font fonte) {
         const bool clique = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-        if (clique) {
-            campo_.clicar(layout.campo, fonte);
+        const bool alternarTeclado = clique && apontado(tela.botaoTeclado);
+        if (alternarTeclado || IsKeyPressed(KEY_F2)) {
+            tecladoVisivel_ = !tecladoVisivel_;
+            tela = layout();
+        }
+
+        const Tecla* tecla = nullptr;
+        if (clique && !alternarTeclado) {
+            if (tecladoVisivel_ && apontado(tela.areaTeclado)) {
+                tecla = teclado_.clicar(tela.areaTeclado);
+            } else {
+                campo_.clicar(tela.campo, fonte);
+            }
         }
         if (IsKeyPressed(KEY_TAB)) {
             if (campo_.focado) {
@@ -293,7 +341,7 @@ class Calculadora {
                 campo_.selecionarTudo();
             }
         }
-        SetMouseCursor(apontado(layout.campo) ? MOUSE_CURSOR_IBEAM : MOUSE_CURSOR_DEFAULT);
+
         if (campo_.focado) {
             const std::string aviso = campo_.editar();
             if (!aviso.empty()) {
@@ -302,72 +350,95 @@ class Calculadora {
         }
 
         bool plotar = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-                      (clique && apontado(layout.plotar));
-        for (std::size_t i = 0; i < exemplos.size(); ++i) {
-            if (clique && apontado(layout.exemplo(i))) {
-                campo_.definir(exemplos[i]);
+                      (clique && apontado(tela.plotar));
+        if (tecla) {
+            if (tecla->acao == AcaoTecla::Plotar) {
                 plotar = true;
+            } else if (!campo_.aplicar(*tecla)) {
+                status_ = limiteExpressao;
+            } else if (tecla->acao == AcaoTecla::Limpar) {
+                limparGrafico();
+                plotar = false;
+            } else {
+                status_.clear();
             }
         }
         if (plotar) {
             plotarExpressao();
         }
 
-        plano_.moverCamera(layout.grade, !campo_.focado);
-        if ((clique && apontado(layout.centralizar)) || (!campo_.focado && IsKeyPressed(KEY_R))) {
+        plano_.moverCamera(tela.grade, !campo_.focado,
+                           apontado(tela.grade) && !tela.sobreFerramentas());
+        if ((clique && apontado(tela.centralizar)) || (!campo_.focado && IsKeyPressed(KEY_R))) {
             plano_.centralizar();
         }
-        const Vector2 centro{layout.grade.x + layout.grade.width / 2,
-                             layout.grade.y + layout.grade.height / 2};
-        if (clique && apontado(layout.ampliar)) {
+        const Vector2 centro{tela.grade.x + tela.grade.width / 2,
+                             tela.grade.y + tela.grade.height / 2};
+        if (clique && apontado(tela.ampliar)) {
             plano_.ajustarZoom(centro, 1);
         }
-        if (clique && apontado(layout.reduzir)) {
+        if (clique && apontado(tela.reduzir)) {
             plano_.ajustarZoom(centro, -1);
         }
     }
 
-    void desenhar(const Layout& layout, Font fonte) {
-        ClearBackground(fundo);
-        escrever(fonte, "Calculadora gráfica", {20, 24}, 33, texto);
+    void desenhar(const Layout& tela, Font fonte) {
+        ClearBackground(WHITE);
+        SetMouseCursor(apontado(tela.campo) ? MOUSE_CURSOR_IBEAM : MOUSE_CURSOR_DEFAULT);
 
-        caixa(layout.lateral, painel);
-        escrever(fonte, "Expressão", {38, 106}, 21, texto);
-        campo_.desenhar(layout.campo, fonte);
-        bool sobreBotao = botao(fonte, layout.plotar, "Plotar função", true);
-        escrever(fonte, "Exemplos", {38, 256}, 17, secundario);
-        for (std::size_t i = 0; i < exemplos.size(); ++i) {
-            sobreBotao = botao(fonte, layout.exemplo(i), exemplos[i]) || sobreBotao;
+        escrever(fonte, "Calculadora gráfica", {20, 15}, 26, texto);
+        bool sobreBotao = botao(fonte, tela.botaoTeclado, "Teclado",
+                                tecladoVisivel_ ? EstiloBotao::Suave : EstiloBotao::Neutro);
+        DrawLineV({0, Layout::alturaTopo}, {tela.largura, Layout::alturaTopo}, borda);
+        DrawLineV({tela.larguraLateral, Layout::alturaTopo + 1},
+                  {tela.larguraLateral, tela.fimPlano}, borda);
+
+        if (raiz_) {
+            DrawCircleV({25, 82}, 5, destaque);
+        } else {
+            DrawCircleLinesV({25, 82}, 5, secundario);
         }
-
+        escrever(fonte, "Expressão", {39, 73}, 18, texto);
+        campo_.desenhar(tela.campo, fonte);
+        sobreBotao |= botao(fonte, tela.plotar, "Plotar", EstiloBotao::Principal, 15);
         if (!status_.empty()) {
-            desenharStatus(fonte, layout);
+            desenharStatus(fonte, tela);
         }
-        const float rodape = layout.altura - 83;
-        DrawLineV({38, rodape - 12}, {296, rodape - 12}, borda);
-        escrever(fonte, "Arraste o plano para mover", {38, rodape}, 15, secundario);
-        escrever(fonte, "Use a roda do mouse para o zoom", {38, rodape + 23}, 15, secundario);
 
-        caixa(layout.fundoGrafico, painel);
-        escrever(fonte, "Plano cartesiano", {348, 100}, 20, texto);
-        sobreBotao = botao(fonte, layout.ampliar, "+") || sobreBotao;
-        sobreBotao = botao(fonte, layout.reduzir, "-") || sobreBotao;
-        sobreBotao = botao(fonte, layout.centralizar, "Centralizar") || sobreBotao;
+        plano_.renderizar(tela.grade, raiz_.get(), novaExpressao_, fonte);
+        novaExpressao_ = false;
+        sobreBotao |= botao(fonte, tela.ampliar, "+", EstiloBotao::Neutro, 22);
+        sobreBotao |= botao(fonte, tela.reduzir, "-", EstiloBotao::Neutro, 22);
+        sobreBotao |= botao(fonte, tela.centralizar, "");
+        desenharMira(tela.centralizar);
         if (sobreBotao) {
             SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
         }
-        plano_.renderizar(layout.grade, *raiz_, novaExpressao_, fonte);
-        novaExpressao_ = false;
+        if (tecladoVisivel_) {
+            teclado_.desenhar(tela.areaTeclado, fonte);
+        }
     }
 
   private:
     CampoExpressao campo_;
-    Arvore raiz_ = analisarExpressao(campo_.valor);
+    Arvore raiz_;
     PlanoCartesiano plano_;
-    bool novaExpressao_ = true;
+    TecladoVirtual teclado_;
+    bool tecladoVisivel_ = true;
+    bool novaExpressao_ = false;
     std::string status_;
 
+    void limparGrafico() {
+        raiz_.reset();
+        novaExpressao_ = true;
+        status_.clear();
+    }
+
     void plotarExpressao() {
+        if (campo_.valor.find_first_not_of(' ') == std::string::npos) {
+            limparGrafico();
+            return;
+        }
         try {
             raiz_ = analisarExpressao(campo_.valor);
             novaExpressao_ = true;
@@ -375,30 +446,29 @@ class Calculadora {
             status_.clear();
         } catch (const std::exception& falha) {
             status_ = falha.what();
-            status_ += ". Gráfico anterior mantido.";
         }
     }
 
-    void desenharStatus(Font fonte, const Layout& layout) const {
+    void desenharStatus(Font fonte, const Layout& tela) const {
         constexpr float tamanho = 15;
-        constexpr float largura = 258;
+        const float largura = tela.larguraLateral - 36;
         std::istringstream palavras(status_);
         std::string linha;
         std::string palavra;
-        float y = 367;
-        BeginScissorMode(38, static_cast<int>(y), static_cast<int>(largura),
-                         static_cast<int>(layout.altura - 100 - y));
+        float y = 161;
+        BeginScissorMode(18, static_cast<int>(y), static_cast<int>(largura),
+                         static_cast<int>(tela.fimPlano - y - 12));
         while (palavras >> palavra) {
             const std::string candidata = linha.empty() ? palavra : linha + " " + palavra;
             if (!linha.empty() && medir(fonte, candidata.c_str(), tamanho) > largura) {
-                escrever(fonte, linha.c_str(), {38, y}, tamanho, erro);
+                escrever(fonte, linha.c_str(), {18, y}, tamanho, erro);
                 linha = palavra;
                 y += 20;
             } else {
                 linha = candidata;
             }
         }
-        escrever(fonte, linha.c_str(), {38, y}, tamanho, erro);
+        escrever(fonte, linha.c_str(), {18, y}, tamanho, erro);
         EndScissorMode();
     }
 };
@@ -409,10 +479,10 @@ void executarCalculadora() {
     const FonteInterface fontes;
     Calculadora calculadora;
     while (!WindowShouldClose()) {
-        const Layout layout;
+        Layout layout = calculadora.layout();
         if (layout.largura < 750 || layout.altura < 560) {
             BeginDrawing();
-            ClearBackground(fundo);
+            ClearBackground(WHITE);
             escrever(fontes.fonte(), "Aumente a janela", {20, 24}, 20, texto);
             EndDrawing();
             continue;

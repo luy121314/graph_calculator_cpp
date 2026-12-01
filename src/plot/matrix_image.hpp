@@ -10,10 +10,10 @@ struct No;
 
 class PlanoCartesiano {
   public:
-    void moverCamera(Rectangle area, bool atalhos);
+    void moverCamera(Rectangle area, bool atalhos, bool mouseNoPlano);
     void centralizar();
     void ajustarZoom(Vector2 ancora, float passos);
-    void renderizar(Rectangle area, const No& raiz, bool novaExpressao, Font fonte);
+    void renderizar(Rectangle area, const No* raiz, bool novaExpressao, Font fonte);
 
   private:
     struct Segmento {
